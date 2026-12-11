@@ -228,6 +228,7 @@ function buildBoard() {
     <div class="mini-stack" aria-label="Your stack"><div>APPLICATION</div><div class="ai"><i class="fill" id="c-fill"></i><span id="c-cov">AI OPERATING LAYER</span></div><div>DATA</div><div>COMPUTE</div></div>`;
   b.appendChild(center);
   drawDie($('#die1'), S.lastRoll[0]); drawDie($('#die2'), S.lastRoll[1]);
+  build3D();
 }
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 function drawDie(el, n) { el.innerHTML = Array.from({ length: 9 }, (_, k) => `<i class="${PIPS[n].includes(k) ? 'on' : ''}"></i>`).join(''); }
@@ -280,6 +281,7 @@ function render() {
   $('#c-cov').textContent = `${p.name.toUpperCase()}'S LAYER: ${cov}% GOVERNED`;
   renderTurnPanel();
   renderPlayers();
+  render3D();
 }
 
 function renderPlayers() {
@@ -379,6 +381,7 @@ async function doRoll() {
     e1.classList.add('roll'); e2.classList.add('roll');
     for (let k = 0; k < 6; k++) { drawDie(e1, 1 + Math.floor(Math.random() * 6)); drawDie(e2, 1 + Math.floor(Math.random() * 6)); await sleep(60); }
     drawDie(e1, d1); drawDie(e2, d2);
+    setDice3D(d1, d2, true); if (view.mode === "3d") await sleep(550);
     const total = d1 + d2, doubles = d1 === d2;
     log(`<b>${esc(p.name)}</b> rolled ${d1} + ${d2}${doubles ? ' (doubles)' : ''}.`);
     let again = false;
@@ -404,7 +407,7 @@ async function moveBy(p, steps) {
   for (let k = 0; k < steps; k++) {
     p.pos = (p.pos + 1) % 40;
     if (p.pos === 0) passGo(p);
-    sfx('step'); render();
+    sfx('step'); render(); hop3D(p);
     await sleep(stepDelay());
   }
   const el = document.getElementById('sq-' + p.pos);
@@ -812,12 +815,144 @@ function showResults() {
     .then((v) => { if (v === 'codex') openCodex().then(showResults); if (v === 'again') { showScreen('screen-setup'); renderSetup(); } });
 }
 
+/* ---------- 3D view (CSS 3D, no WebGL needed) ---------- */
+const GRID_U = 12.1;
+const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const view = { mode: store.get('aol-view') || (reduceMotion ? '2d' : '3d'), tilt: 56, spin: 0 };
+let rollCount = 0;
+const lineCenter = (n) => (n === 1 ? 0.775 : n === 11 ? GRID_U - 0.775 : 1.55 + (n - 2) + 0.5);
+function sqCenterPct(i) { const { r, c } = gridPos(i); return { x: (lineCenter(c) / GRID_U) * 100, y: (lineCenter(r) / GRID_U) * 100 }; }
+function cuboid(cls, w, d, h, color, extra = '') {
+  const el = document.createElement('div');
+  el.className = 'cub ' + cls;
+  el.style.cssText = `--w:${w};--d:${d};--h:${h};--c:${color};${extra}`;
+  el.innerHTML = '<i class="fb"></i><i class="fl"></i><i class="fr"></i><i class="ff"></i><i class="ft"></i>';
+  return el;
+}
+function sizeUnit() {
+  const b = $('#board'), b3 = $('#board3d');
+  if (b && b3 && b.clientWidth) b3.style.setProperty('--u', (b.clientWidth - 8) / GRID_U + 'px');
+}
+function applyCam() {
+  const b = $('#board3d'); if (!b) return;
+  b.style.setProperty('--tilt', view.tilt + 'deg'); b.style.setProperty('--spin', view.spin + 'deg');
+}
+function applyView() {
+  document.body.classList.toggle('is3d', view.mode === '3d');
+  const lbl = $('#view-lbl'); if (lbl) lbl.textContent = view.mode === '3d' ? '2D' : '3D';
+  applyCam(); sizeUnit();
+  if (S) render3D();
+}
+const DIE_ROT = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180] };
+function setDice3D(a, b, animate) {
+  if (animate) rollCount++;
+  [a, b].forEach((n, k) => {
+    const cube = document.querySelector(`#d3-${k} .cube`); if (!cube) return;
+    const [x, y] = DIE_ROT[n];
+    cube.style.transform = `rotateX(${x + rollCount * 720 * (k ? 1 : -1)}deg) rotateY(${y + rollCount * 360}deg)`;
+  });
+}
+function build3D() {
+  const pieces = $('#pieces'), base = $('#base');
+  if (!pieces || !base) return;
+  pieces.innerHTML = '';
+  base.innerHTML = '<div class="glow"></div>';
+  base.appendChild(cuboid('plinth', GRID_U + 0.15, GRID_U + 0.15, 0.6, 'var(--line2)', '--z:calc(var(--u) * -0.6)'));
+  [0, 1].forEach((k) => {
+    const d = document.createElement('div');
+    d.className = 'die3d'; d.id = 'd3-' + k;
+    d.style.left = (50 + (k ? 5.2 : -5.2)) + '%'; d.style.top = '47%';
+    d.innerHTML = `<div class="cube">${[1, 2, 3, 4, 5, 6].map((n) => `<div class="face f${n}">${Array.from({ length: 9 }, (_, j) => `<i class="${PIPS[n].includes(j) ? 'on' : ''}"></i>`).join('')}</div>`).join('')}</div>`;
+    pieces.appendChild(d);
+  });
+  setDice3D(S.lastRoll[0], S.lastRoll[1], false);
+  sizeUnit();
+  render3D();
+}
+function render3D() {
+  if (view.mode !== '3d' || !S) return;
+  const pieces = $('#pieces'); if (!pieces) return;
+  const u = 100 / GRID_U;
+  // Governance towers: height grows one slab per requirement.
+  Object.keys(S.props).forEach((key) => {
+    const i = +key, st = S.props[i];
+    let el = document.getElementById('tw-' + i);
+    if (st.owner === null) { if (el) el.remove(); return; }
+    const owner = S.players[st.owner];
+    const sig = owner.id + ':' + st.level;
+    if (el && el.dataset.sig === sig) return;
+    if (el) el.remove();
+    const isProp = BOARD[i].type === 'prop';
+    const { side } = gridPos(i);
+    const c = sqCenterPct(i);
+    let x = c.x, y = c.y;
+    if (side === 'b') y -= 0.27 * u; if (side === 't') y += 0.27 * u; if (side === 'l') x += 0.45 * u; if (side === 'r') x -= 0.45 * u;
+    el = cuboid('tower' + (isProp && st.level === 5 ? ' gov' : ''), isProp ? 0.46 : 0.55, isProp ? 0.46 : 0.55, isProp ? 0.08 + st.level * 0.17 : 0.1, owner.color);
+    el.id = 'tw-' + i; el.dataset.sig = sig; el.style.left = x + '%'; el.style.top = y + '%';
+    pieces.appendChild(el);
+  });
+  // Player pieces.
+  const count = {};
+  S.players.forEach((p) => {
+    let el = document.getElementById('tk-' + p.id), sh = document.getElementById('sh-' + p.id);
+    if (p.out) { if (el) el.remove(); if (sh) sh.remove(); return; }
+    if (!el) {
+      sh = document.createElement('div'); sh.className = 'shadow-dot'; sh.id = 'sh-' + p.id; pieces.appendChild(sh);
+      el = cuboid('tok', 0.36, 0.36, 0.72, p.color); el.id = 'tk-' + p.id; el.querySelector('.ft').textContent = p.id + 1; pieces.appendChild(el);
+    }
+    const n = count[p.pos] = (count[p.pos] || 0) + 1;
+    const k = n - 1, { side } = gridPos(p.pos), c = sqCenterPct(p.pos);
+    let dx, dy;
+    if (side === 'l' || side === 'r') { dx = (Math.floor(k / 3) * 0.36 + 0.15) * (side === 'l' ? -1 : 1); dy = ((k % 3) - 1) * 0.3; }
+    else if (side === 'b' || side === 't') { dx = ((k % 3) - 1) * 0.3; dy = (Math.floor(k / 3) * 0.34 + 0.12) * (side === 'b' ? 1 : -1); }
+    else { dx = ((k % 3) - 1) * 0.36; dy = (Math.floor(k / 3) - 0.5) * 0.4; }
+    el.style.left = sh.style.left = (c.x + dx * u) + '%';
+    el.style.top = sh.style.top = (c.y + dy * u) + '%';
+    el.classList.toggle('cur', p.id === S.cur && S.phase !== 'over');
+  });
+}
+function hop3D(p) {
+  const tk = document.getElementById('tk-' + p.id); if (!tk) return;
+  tk.classList.remove('hop'); void tk.offsetWidth; tk.classList.add('hop');
+  clearTimeout(tk._hop); tk._hop = setTimeout(() => tk.classList.remove('hop'), 240);
+}
+function initCamera() {
+  const wrap = $('#board-wrap'); let drag = null, moved = false;
+  wrap.addEventListener('pointerdown', (e) => {
+    if (view.mode !== '3d' || e.button !== 0 || e.target.closest('.cam')) return;
+    drag = { x: e.clientX, y: e.clientY, spin: view.spin, tilt: view.tilt }; moved = false;
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!moved && Math.hypot(dx, dy) < 6) return;
+    if (!moved) { moved = true; wrap.classList.add('dragging'); }
+    view.spin = drag.spin - dx * 0.35;
+    view.tilt = Math.max(0, Math.min(70, drag.tilt - dy * 0.25));
+    applyCam();
+  });
+  const end = () => { if (!drag) return; drag = null; wrap.classList.remove('dragging'); setTimeout(() => (moved = false), 0); };
+  window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+  wrap.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); } }, true);
+  document.querySelectorAll('[data-cam]').forEach((b) => (b.onclick = () => {
+    const a = b.dataset.cam;
+    if (a === 'left') view.spin += 90; if (a === 'right') view.spin -= 90;
+    if (a === 'tiltup') view.tilt = Math.min(70, view.tilt + 10); if (a === 'tiltdown') view.tilt = Math.max(0, view.tilt - 10);
+    if (a === 'reset') { view.spin = Math.round(view.spin / 360) * 360; view.tilt = 56; }
+    applyCam(); sfx('click');
+  }));
+  if (window.ResizeObserver) new ResizeObserver(sizeUnit).observe($('#board'));
+  window.addEventListener('resize', sizeUnit);
+}
+
 /* ---------- Init ---------- */
 function init() {
   setTheme(document.documentElement.getAttribute('data-theme') || 'dark');
   $('#sound-ico').innerHTML = settings.sound ? '&#9673;' : '&#9675;';
   $('#btn-theme').onclick = () => { setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); sfx('click'); };
   $('#btn-sound').onclick = () => { settings.sound = !settings.sound; store.set('aol-sound', settings.sound ? 'on' : 'off'); $('#sound-ico').innerHTML = settings.sound ? '&#9673;' : '&#9675;'; sfx('click'); };
+  $('#btn-view').onclick = () => { view.mode = view.mode === '3d' ? '2d' : '3d'; store.set('aol-view', view.mode); applyView(); sfx('click'); };
+  initCamera(); applyView();
   $('#btn-codex').onclick = openCodex;
   $('#btn-rules').onclick = openRules;
   $('#btn-howto').onclick = openRules;
