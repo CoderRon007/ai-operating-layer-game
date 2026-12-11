@@ -19,7 +19,8 @@ const LENGTHS = [
 let S = null; // game state
 let busy = false;
 let cpuTimer = null;
-const settings = { sound: localStorage.getItem('aol-sound') !== 'off' };
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: (k) => { try { localStorage.removeItem(k); } catch (e) {} } };
+const settings = { sound: store.get('aol-sound') !== 'off' };
 
 /* ---------- Sound (tiny WebAudio arcade bleeps) ---------- */
 let actx = null;
@@ -90,7 +91,7 @@ const fxLabel = (c) => {
 /* ---------- Theme / screens ---------- */
 function setTheme(t) {
   document.documentElement.setAttribute('data-theme', t);
-  localStorage.setItem('aol-theme', t);
+  store.set('aol-theme', t);
   $('#theme-ico').innerHTML = t === 'dark' ? '&#9728;' : '&#9790;';
   $('#theme-lbl').textContent = t === 'dark' ? 'Light' : 'Dark';
 }
@@ -117,7 +118,7 @@ function openCodex() {
 function openRules() {
   const body = `
   <p><b>You run AI for a company.</b> Roll, move, and fund initiatives across eight districts: Shadow AI, the Tech Stack, Platform Engineering, Agents, Models, Security, AI Governance, and the Operating Model. Rivals who land on your initiatives pay you licensing fees.</p>
-  <p><b>Governance upgrades are the houses.</b> Each initiative can be upgraded five times, one per requirement of the AI Operating Layer: <b>Contain</b> the data, <b>Scope</b> the access, <b>Govern</b> the models, <b>Audit</b> everything, and <b>Control</b> the spend. Each level raises the fee rivals pay and lowers your Exposure.</p>
+  <p><b>Governance upgrades are the houses.</b> Each initiative can be upgraded five times, one per requirement of the AI Operating Layer: <b>Contain</b> the data, <b>Scope</b> the access, <b>Govern</b> the models, <b>Audit</b> everything, and <b>Control</b> the spend. Each level raises the fee rivals pay and lowers your Exposure. You can add one level per initiative per turn (governance is a loop, not a one-off), and governed fees are halved until you own the whole district.</p>
   <p><b>Incidents hit what you didn't govern.</b> Agent Event incidents charge you for every initiative missing the matching requirement. A spreadsheet paste costs you for each initiative without Contain; a runaway agent costs you for each one without Control the spend.</p>
   <p><b>Decisions matter.</b> Board Directives and Agent Events force CTO-level tradeoffs between Budget, Velocity, and Exposure.</p>
   <p><b>Eras.</b> The game moves through the AI maturity curve: Prompting &amp; Assistants, Internal Tooling, then Autonomous at Scale. The risk changes shape, and so do the incidents.</p>
@@ -349,9 +350,9 @@ function log(html) {
   if (ol) { ol.prepend(li); while (ol.children.length > 120) ol.lastChild.remove(); }
 }
 function say(html) { S.msg = html; const el = $('#c-msg'); if (el) el.innerHTML = html; }
-function save() { if (S && S.phase !== 'over') { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} } }
-function clearSave() { localStorage.removeItem(SAVE_KEY); }
-function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
+function save() { if (S && S.phase !== 'over') { store.set(SAVE_KEY, JSON.stringify(S)); } }
+function clearSave() { store.del(SAVE_KEY); }
+function loadSave() { try { const s = JSON.parse(store.get(SAVE_KEY)); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
 
 /* ---------- Turn flow ---------- */
 function kick() {
@@ -471,7 +472,9 @@ function rentFor(i, dice) {
   if (sq.type === 'util') return dice * (ownedIdx(owner, 'util').length === 2 ? 10 : 4);
   let r = sq.rent[st.level];
   const groupIdx = BOARD.map((b, k) => (b.group === sq.group ? k : -1)).filter((k) => k >= 0);
-  if (st.level === 0 && groupIdx.every((k) => S.props[k].owner === owner.id)) r *= 2;
+  const full = groupIdx.every((k) => S.props[k].owner === owner.id);
+  if (st.level === 0 && full) r *= 2;
+  if (st.level > 0 && !full) r = Math.round(r / 2);
   if (owner.role === 'ai' && (sq.group === 'agents' || sq.group === 'models')) r = Math.round(r * 1.25);
   return r;
 }
@@ -484,7 +487,7 @@ function endTurn() {
   let n = S.cur;
   do { n = (n + 1) % S.players.length; } while (S.players[n].out);
   if (n <= S.cur) S.round++;
-  S.cur = n;
+  S.cur = n; S.upgraded = {};
   if (S.maxRounds && S.round > S.maxRounds) return endGame();
   const newEra = eraOf(S.round);
   if (newEra !== S.era) {
@@ -506,7 +509,7 @@ function rentTable(i) {
   if (sq.type === 'util') return `<table class="rent-table"><tr><td>Own 1 control plane service</td><td>dice x $4K</td></tr><tr><td>Own both</td><td>dice x $10K</td></tr></table>`;
   const rows = [['Ungoverned (double with full district)', sq.rent[0]]].concat(LEVELS.map((l, k) => [`L${k + 1} &middot; ${l.name}`, sq.rent[k + 1]]));
   return `<table class="rent-table">${rows.map((r, k) => `<tr class="${st && st.owner !== null && st.level === k ? 'cur' : ''}"><td>${r[0]}</td><td>${money(r[1])}</td></tr>`).join('')}</table>
-    <p class="dim small mono" style="margin-top:8px">Governance upgrade: ${money(GROUPS[sq.group].house)} per level</p>`;
+    <p class="dim small mono" style="margin-top:8px">Governance upgrade: ${money(GROUPS[sq.group].house)} per level, one level per turn. Governed fees are halved until you own the whole district.</p>`;
 }
 
 async function landOn(p, dice) {
@@ -676,12 +679,12 @@ async function resolveEvent(p, card, kicker, g) {
 
 /* ---------- Governance upgrades ---------- */
 const upCost = (p, i) => Math.round(GROUPS[BOARD[i].group].house * (p.role === 'pe' ? 0.75 : 1));
-function canUpgrade(p, i) { return BOARD[i].type === 'prop' && S.props[i].owner === p.id && S.props[i].level < 5; }
+function canUpgrade(p, i) { return BOARD[i].type === 'prop' && S.props[i].owner === p.id && S.props[i].level < 5 && !(S.upgraded || {})[i]; }
 function upgrade(p, i) {
   if (!canUpgrade(p, i)) return false;
   const cost = upCost(p, i);
   if (p.cash < cost) return false;
-  p.cash -= cost; S.props[i].level++; p.vel += 1;
+  p.cash -= cost; S.props[i].level++; p.vel += 1; S.upgraded = S.upgraded || {}; S.upgraded[i] = true;
   const lvl = LEVELS[S.props[i].level - 1];
   log(`<b>${esc(p.name)}</b> added <b>${lvl.name}</b> to ${esc(BOARD[i].name)} (${money(cost)}).`);
   unlock('req-' + lvl.key);
@@ -702,12 +705,12 @@ async function openGovern() {
     const ids = ownedIdx(p, 'prop');
     const rows = ids.length ? ids.map((i) => {
       const st = S.props[i], c = upCost(p, i), next = LEVELS[st.level];
-      return `<button class="choice" data-choice="${i}" ${st.level < 5 && p.cash >= c ? '' : 'disabled'} style="border-left:6px solid ${sqColor(BOARD[i])}">
+      return `<button class="choice" data-choice="${i}" ${canUpgrade(p, i) && p.cash >= c ? '' : 'disabled'} style="border-left:6px solid ${sqColor(BOARD[i])}">
         <b>${esc(BOARD[i].name)} <span class="dim mono small">L${st.level}/5</span></b>
-        <span class="fx">${next ? `Next: ${next.name} &middot; ${money(c)} &middot; fee ${money(BOARD[i].rent[st.level])} &rarr; ${money(BOARD[i].rent[st.level + 1])}` : 'Fully governed. Pays a return every quarter.'}</span></button>`;
+        <span class="fx">${(S.upgraded || {})[i] && next ? `Governed this turn. Next level next turn: the operating rhythm. ` : ''}${next ? `Next: ${next.name} &middot; ${money(c)} &middot; fee ${money(BOARD[i].rent[st.level])} &rarr; ${money(BOARD[i].rent[st.level + 1])}` : 'Fully governed. Pays a return every quarter.'}</span></button>`;
     }).join('') : '<p class="dim">You do not own any initiatives yet. Land on one and fund it.</p>';
     const pick = await modal({ kicker: `GOVERN &middot; BUDGET ${money(p.cash)}`, title: 'Add the next requirement', wide: true, dismissable: true,
-      body: `<p class="small dim">Upgrades go in order: ${LEVELS.map((l) => `<b>${l.short}</b> ${l.name}`).join(' &rarr; ')}. Each raises fees, adds +1 Velocity, and cuts 1 Exposure.</p><div class="choice-list">${rows}</div>`,
+      body: `<p class="small dim">Upgrades go in order: ${LEVELS.map((l) => `<b>${l.short}</b> ${l.name}`).join(' &rarr; ')}. Each raises fees, adds +1 Velocity, and cuts 1 Exposure. One level per initiative per turn. Governed fees are halved until you own the whole district.</p><div class="choice-list">${rows}</div>`,
       buttons: [{ label: 'DONE', value: null, cls: 'btn-primary' }] });
     if (pick === null || pick === undefined || pick === true) break;
     upgrade(p, +pick); render(); save();
@@ -814,7 +817,7 @@ function init() {
   setTheme(document.documentElement.getAttribute('data-theme') || 'dark');
   $('#sound-ico').innerHTML = settings.sound ? '&#9835;' : '&#215;';
   $('#btn-theme').onclick = () => { setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); sfx('click'); };
-  $('#btn-sound').onclick = () => { settings.sound = !settings.sound; localStorage.setItem('aol-sound', settings.sound ? 'on' : 'off'); $('#sound-ico').innerHTML = settings.sound ? '&#9835;' : '&#215;'; sfx('click'); };
+  $('#btn-sound').onclick = () => { settings.sound = !settings.sound; store.set('aol-sound', settings.sound ? 'on' : 'off'); $('#sound-ico').innerHTML = settings.sound ? '&#9835;' : '&#215;'; sfx('click'); };
   $('#btn-codex').onclick = openCodex;
   $('#btn-rules').onclick = openRules;
   $('#btn-howto').onclick = openRules;
