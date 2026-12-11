@@ -260,7 +260,7 @@ button { font: inherit; color: inherit; }
 .cam .icon-btn { padding: 6px 10px; font-size: 11px; letter-spacing: .08em; }
 .cam-hint { margin-left: 6px; letter-spacing: .14em; }
 
-body.is3d .board-wrap { perspective: 950px; perspective-origin: 50% 5%; padding-top: 1vh; cursor: grab; user-select: none; }
+body.is3d .board-wrap { perspective: 1150px; perspective-origin: 50% 10%; padding-top: 1vh; cursor: grab; user-select: none; }
 body.is3d .board-wrap.dragging { cursor: grabbing; }
 body.is3d .scene { width: min(100%, calc((100vh - 150px) * 1.28)); }
 body.is3d .board-3d { transform: rotateX(var(--tilt, 56deg)) rotateZ(var(--spin, 0deg)); transition: transform .7s cubic-bezier(.2,.8,.2,1); margin-top: calc(var(--u) * -0.6); margin-bottom: calc(var(--u) * -1.4); }
