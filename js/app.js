@@ -195,7 +195,7 @@ function gridPos(i) {
   return { r: 1 + (i - 30), c: 11, side: 'r' };
 }
 const ICONS = { go: '&#9654;', directive: '&#9636;', agent: '&#9889;', tax: '$', jail: '&#9888;', parking: '&#9733;', gotojail: '&#9940;', util: '&#8644;' };
-const INFRA_ICONS = { 5: '&#9729;', 15: '&#9638;', 25: '&#9960;', 35: '&#9635;' };
+const INFRA_ICONS = { 5: '&#9729;', 15: '&#9638;', 25: '&#9707;', 35: '&#9635;' };
 function sqColor(sq) { return sq.group ? GROUPS[sq.group].color : sq.type === 'infra' ? GROUPS.infra.color : sq.type === 'util' ? GROUPS.util.color : ''; }
 
 function buildBoard() {
@@ -211,7 +211,7 @@ function buildBoard() {
     let inner = '';
     if (sq.type === 'prop') inner = `<div class="strip" style="--g:${g}"></div><div class="nm">${esc(sq.name)}</div><div class="pr">${money(sq.price)}</div><div class="pips"></div>`;
     else if (sq.type === 'infra') inner = `<div class="ic">${INFRA_ICONS[i]}</div><div class="nm">${esc(sq.name)}</div><div class="pr">${money(sq.price)}</div>`;
-    else if (sq.type === 'util') inner = `<div class="ic">${i === 12 ? '&#8644;' : '&#9673;'}</div><div class="nm">${esc(sq.name)}</div><div class="pr">${money(sq.price)}</div>`;
+    else if (sq.type === 'util') inner = `<div class="ic">${i === 12 ? '&#9672;' : '&#9673;'}</div><div class="nm">${esc(sq.name)}</div><div class="pr">${money(sq.price)}</div>`;
     else inner = `<div class="ic">${ICONS[sq.type] || ''}</div><div class="nm">${esc(sq.name)}</div>${sq.type === 'tax' ? `<div class="pr">${money(sq.amount)}</div>` : ''}`;
     el.innerHTML = inner + '<div class="toks"></div>';
     el.title = sq.name;
@@ -815,9 +815,9 @@ function showResults() {
 /* ---------- Init ---------- */
 function init() {
   setTheme(document.documentElement.getAttribute('data-theme') || 'dark');
-  $('#sound-ico').innerHTML = settings.sound ? '&#9835;' : '&#215;';
+  $('#sound-ico').innerHTML = settings.sound ? '&#9673;' : '&#9675;';
   $('#btn-theme').onclick = () => { setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); sfx('click'); };
-  $('#btn-sound').onclick = () => { settings.sound = !settings.sound; store.set('aol-sound', settings.sound ? 'on' : 'off'); $('#sound-ico').innerHTML = settings.sound ? '&#9835;' : '&#215;'; sfx('click'); };
+  $('#btn-sound').onclick = () => { settings.sound = !settings.sound; store.set('aol-sound', settings.sound ? 'on' : 'off'); $('#sound-ico').innerHTML = settings.sound ? '&#9673;' : '&#9675;'; sfx('click'); };
   $('#btn-codex').onclick = openCodex;
   $('#btn-rules').onclick = openRules;
   $('#btn-howto').onclick = openRules;
