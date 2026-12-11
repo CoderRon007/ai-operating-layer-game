@@ -1,0 +1,11 @@
+{
+  "name": "ai-operating-layer-game",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AI Operating Layer: The Board Game. A Coder-branded, Monopoly-inspired arcade game about AI governance.",
+  "scripts": {
+    "dev": "npx --yes serve -l 3000 .",
+    "check": "node --check js/app.js && node --check js/data.js && node --check js/cards.js && node --check js/codex.js"
+  }
+}
