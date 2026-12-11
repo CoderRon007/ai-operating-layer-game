@@ -121,12 +121,12 @@ button { font: inherit; color: inherit; }
 /* Game layout */
 .game-layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; padding: 14px 16px; max-width: 1600px; margin: 0 auto; }
 @media (max-width: 1100px) { .game-layout { grid-template-columns: 1fr; } }
-.board-wrap { display: flex; flex-direction: column; align-items: center; align-self: start; position: sticky; top: 64px; }
+.board-wrap { display: flex; justify-content: center; align-items: flex-start; align-self: start; position: sticky; top: 64px; }
 @media (max-width: 1100px) { .board-wrap { position: static; } }
-.board { width: 100%; aspect-ratio: 1; display: grid; gap: 2px;
+.board { width: min(100%, calc(100vh - 120px)); min-width: 320px; aspect-ratio: 1; display: grid; gap: 2px;
   grid-template-columns: minmax(0,1.55fr) repeat(9, minmax(0,1fr)) minmax(0,1.55fr); grid-template-rows: minmax(0,1.55fr) repeat(9, minmax(0,1fr)) minmax(0,1.55fr); container-type: inline-size;
   background: var(--line); border: 2px solid var(--line2); border-radius: 12px; padding: 2px; box-shadow: var(--shadow); align-self: flex-start; }
-@media (max-width: 1100px) { .scene { width: min(100%, 92vw); } }
+@media (max-width: 1100px) { .board { width: min(100%, 92vw); } }
 .sq { background: var(--sq); position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; padding: 3px; cursor: pointer; transition: background .15s; container-type: size; }
 .sq:hover { background: var(--sq-hover); }
@@ -251,75 +251,3 @@ button { font: inherit; color: inherit; }
 @keyframes floatup { to { transform: translateY(-50px); opacity: 0; } }
 @media (max-width: 640px) { .title-chip { display: none; } .icon-btn .lbl { display: none; } .sq .pr { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
-
-/* ---------- 3D board ---------- */
-.scene { width: min(100%, calc(100vh - 150px)); min-width: 300px; position: relative; }
-.board-3d { position: relative; width: 100%; transform-style: preserve-3d; --u: 40px; }
-.pieces, .base { display: none; }
-.cam { display: none; gap: 6px; align-items: center; margin-top: 10px; }
-.cam .icon-btn { padding: 6px 10px; font-size: 11px; letter-spacing: .08em; }
-.cam-hint { margin-left: 6px; letter-spacing: .14em; }
-
-body.is3d .board-wrap { perspective: 1150px; perspective-origin: 50% 10%; padding-top: 1vh; cursor: grab; user-select: none; }
-body.is3d .board-wrap.dragging { cursor: grabbing; }
-body.is3d .scene { width: min(100%, calc((100vh - 150px) * 1.28)); }
-body.is3d .board-3d { transform: rotateX(var(--tilt, 56deg)) rotateZ(var(--spin, 0deg)); transition: transform .7s cubic-bezier(.2,.8,.2,1); margin-top: calc(var(--u) * -0.6); margin-bottom: calc(var(--u) * -1.4); }
-body.is3d .board-wrap.dragging .board-3d { transition: none; }
-body.is3d .cam { display: flex; }
-body.is3d .pieces { display: block; position: absolute; inset: 4px; transform-style: preserve-3d; pointer-events: none; }
-body.is3d .base { display: block; position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; }
-body.is3d .sq .toks { display: none; }
-body.is3d .center .dice { visibility: hidden; }
-body.is3d .board { box-shadow: none; }
-@media (max-width: 1100px) { body.is3d .scene { width: min(100%, 86vw); } body.is3d .board-wrap { position: static; } }
-
-/* Cuboids: origin on the board surface, faces built from --w/--d/--h (multiples of --u). */
-.cub { position: absolute; width: 0; height: 0; transform-style: preserve-3d; transform: translateZ(var(--z, 0px));
-  --W: calc(var(--w) * var(--u)); --D: calc(var(--d) * var(--u)); --H: calc(var(--h) * var(--u)); transition: left .11s linear, top .11s linear; }
-.cub > i { position: absolute; display: block; background: var(--c); }
-.cub .ft { width: var(--W); height: var(--D); left: calc(var(--W) / -2); top: calc(var(--D) / -2); transform: translateZ(var(--H));
-  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 75%, #fff), var(--c)); }
-.cub .ff { width: var(--W); height: var(--H); left: calc(var(--W) / -2); top: calc(var(--D) / 2); transform-origin: top center; transform: rotateX(90deg); filter: brightness(.82); }
-.cub .fb { width: var(--W); height: var(--H); left: calc(var(--W) / -2); top: calc(var(--D) / -2 - var(--H)); transform-origin: bottom center; transform: rotateX(-90deg); filter: brightness(.6); }
-.cub .fr { width: var(--H); height: var(--D); left: calc(var(--W) / 2); top: calc(var(--D) / -2); transform-origin: left center; transform: rotateY(-90deg); filter: brightness(.7); }
-.cub .fl { width: var(--H); height: var(--D); left: calc(var(--W) / -2 - var(--H)); top: calc(var(--D) / -2); transform-origin: right center; transform: rotateY(90deg); filter: brightness(.66); }
-
-/* Player pieces: Blink block cursors */
-.cub.tok .ft { display: grid; place-items: center; font: 700 calc(var(--u) * .2) var(--mono); color: #090B0B; }
-.cub.tok.cur { animation: bob 1.1s ease-in-out infinite; }
-.cub.tok.cur .ft { box-shadow: 0 0 calc(var(--u) * .35) var(--c); }
-.cub.tok.hop { animation: hop .22s ease-out; }
-@keyframes bob { 50% { transform: translateZ(calc(var(--u) * .22)); } }
-@keyframes hop { 50% { transform: translateZ(calc(var(--u) * .35)); } }
-.shadow-dot { position: absolute; width: calc(var(--u) * .5); height: calc(var(--u) * .5); margin: calc(var(--u) * -.25) 0 0 calc(var(--u) * -.25); border-radius: 50%; background: radial-gradient(rgba(0,0,0,.45), transparent 70%); transition: left .11s linear, top .11s linear; }
-
-/* Governance towers: one slab per requirement */
-.cub.tower .ff, .cub.tower .fb, .cub.tower .fr, .cub.tower .fl {
-  background: repeating-linear-gradient(to bottom, var(--c) 0 calc(var(--u) * .14), color-mix(in srgb, var(--c) 45%, #090B0B) calc(var(--u) * .14) calc(var(--u) * .17)); }
-.cub.tower { transition: none; }
-.cub.tower.gov .ft { box-shadow: 0 0 calc(var(--u) * .5) var(--c), 0 0 calc(var(--u) * 1) var(--c); animation: govglow 1.8s ease-in-out infinite; }
-@keyframes govglow { 50% { filter: brightness(1.35); } }
-
-/* Board plinth */
-.base .cub { left: 50%; top: 50%; }
-.base .cub .ft { display: none; }
-.base .cub > i { background: linear-gradient(to bottom, var(--line2), var(--panel)); filter: none; }
-[data-theme='dark'] .base .cub > i { background: linear-gradient(to bottom, color-mix(in srgb, var(--accent) 55%, #18171A), #0b0a0d); box-shadow: inset 0 1px 0 var(--accent); }
-.base .glow { position: absolute; inset: 4%; transform: translateZ(calc(var(--u) * -.6)); background: radial-gradient(closest-side, rgba(188,124,255,.35), transparent); filter: blur(20px); }
-[data-theme='light'] .base .glow { background: radial-gradient(closest-side, rgba(74,64,143,.25), transparent); }
-
-/* 3D dice */
-.die3d { position: absolute; width: 0; height: 0; transform-style: preserve-3d; transform: translateZ(calc(var(--u) * .35)); }
-.die3d .cube { position: absolute; transform-style: preserve-3d; transition: transform 1s cubic-bezier(.2,.75,.25,1.05); }
-.die3d .face { position: absolute; width: calc(var(--u) * .7); height: calc(var(--u) * .7); left: calc(var(--u) * -.35); top: calc(var(--u) * -.35);
-  background: var(--text); border-radius: calc(var(--u) * .14); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 14%; box-sizing: border-box;
-  box-shadow: inset 0 0 0 1px var(--line2); backface-visibility: hidden; }
-.die3d .face i { width: 70%; aspect-ratio: 1; border-radius: 50%; background: var(--bg); place-self: center; visibility: hidden; }
-.die3d .face i.on { visibility: visible; }
-.die3d .face.f1 { transform: translateZ(calc(var(--u) * .35)); }
-.die3d .face.f2 { transform: rotateX(90deg) translateZ(calc(var(--u) * .35)); }
-.die3d .face.f3 { transform: rotateY(90deg) translateZ(calc(var(--u) * .35)); }
-.die3d .face.f4 { transform: rotateY(-90deg) translateZ(calc(var(--u) * .35)); }
-.die3d .face.f5 { transform: rotateX(-90deg) translateZ(calc(var(--u) * .35)); }
-.die3d .face.f6 { transform: rotateY(180deg) translateZ(calc(var(--u) * .35)); }
-@media (prefers-reduced-motion: reduce) { body.is3d .board-3d { transition: none; } }
